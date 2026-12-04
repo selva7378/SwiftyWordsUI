@@ -24,6 +24,7 @@ class ViewController: UIViewController {
         }
     }
     var level = 1
+    var matchedAnswers = 0
     
     override func loadView() {
         view = UIView()
@@ -72,6 +73,8 @@ class ViewController: UIViewController {
         
         let buttonsView = UIView()
         buttonsView.translatesAutoresizingMaskIntoConstraints = false
+        buttonsView.layer.borderWidth = 1
+        buttonsView.layer.borderColor = UIColor.lightGray.cgColor
         view.addSubview(buttonsView)
         
         cluesLabel.setContentHuggingPriority(UILayoutPriority(1), for: .vertical)
@@ -167,7 +170,7 @@ class ViewController: UIViewController {
     }
 
     @objc func submitTapped(_ sender: UIButton) {
-        guard let answerText = currentAnswer.text else { return }
+        guard let answerText = currentAnswer.text, !answerText.isEmpty else { return }
 
         if let solutionPosition = solutions.firstIndex(of: answerText) {
             activatedButtons.removeAll()
@@ -178,12 +181,24 @@ class ViewController: UIViewController {
 
             currentAnswer.text = ""
             score += 1
+            matchedAnswers += 1
 
-            if score % 7 == 0 {
+            if matchedAnswers == solutions.count {
                 let ac = UIAlertController(title: "Well done!", message: "Are you ready for the next level?", preferredStyle: .alert)
                 ac.addAction(UIAlertAction(title: "Let's go!", style: .default, handler: levelUp))
                 present(ac, animated: true)
             }
+        } else {
+            score -= 1
+            clearTapped(sender)
+
+            let ac = UIAlertController(
+                title: "Incorrect",
+                message: "\"\(answerText)\" is not one of the answers.",
+                preferredStyle: .alert
+            )
+            ac.addAction(UIAlertAction(title: "OK", style: .default))
+            present(ac, animated: true)
         }
     }
 
@@ -238,6 +253,7 @@ class ViewController: UIViewController {
     
     func levelUp(action: UIAlertAction) {
         level += 1
+        matchedAnswers = 0
         solutions.removeAll(keepingCapacity: true)
 
         loadLevel()
