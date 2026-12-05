@@ -213,17 +213,24 @@ class ViewController: UIViewController {
     }
     
     func loadLevel() {
-        var clueString = ""
-        var solutionString = ""
-        var letterBits = [String]()
+        let currentLevel = level
 
-        if let levelFileURL = Bundle.main.url(forResource: "level\(level)", withExtension: "txt") {
-            if let levelContents = try? String(contentsOf: levelFileURL) {
-                var lines = levelContents.components(separatedBy: "\n")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var clueString = ""
+            var solutionString = ""
+            var loadedSolutions = [String]()
+            var letterBits = [String]()
+
+            if let levelFileURL = Bundle.main.url(forResource: "level\(currentLevel)", withExtension: "txt"),
+               let levelContents = try? String(contentsOf: levelFileURL, encoding: .utf8) {
+                var lines = levelContents
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .components(separatedBy: "\n")
                 lines.shuffle()
 
                 for (index, line) in lines.enumerated() {
                     let parts = line.components(separatedBy: ": ")
+                    guard parts.count == 2 else { continue }
                     let answer = parts[0]
                     let clue = parts[1]
 
@@ -231,22 +238,32 @@ class ViewController: UIViewController {
 
                     let solutionWord = answer.replacingOccurrences(of: "|", with: "")
                     solutionString += "\(solutionWord.count) letters\n"
-                    solutions.append(solutionWord)
+                    loadedSolutions.append(solutionWord)
 
                     let bits = answer.components(separatedBy: "|")
                     letterBits += bits
                 }
             }
-        }
 
-        cluesLabel.text = clueString.trimmingCharacters(in: .whitespacesAndNewlines)
-        answersLabel.text = solutionString.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedClues = clueString.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedSolutions = solutionString.trimmingCharacters(in: .whitespacesAndNewlines)
+            letterBits.shuffle()
 
-        letterBits.shuffle()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.solutions = loadedSolutions
+                self.cluesLabel.text = trimmedClues
+                self.answersLabel.text = trimmedSolutions
 
-        if letterBits.count == letterButtons.count {
-            for i in 0 ..< letterButtons.count {
-                letterButtons[i].setTitle(letterBits[i], for: .normal)
+                if letterBits.count == self.letterButtons.count {
+                    for i in 0 ..< self.letterButtons.count {
+                        self.letterButtons[i].setTitle(letterBits[i], for: .normal)
+                    }
+                }
+
+                for btn in self.letterButtons {
+                    btn.isHidden = false
+                }
             }
         }
     }
@@ -257,10 +274,6 @@ class ViewController: UIViewController {
         solutions.removeAll(keepingCapacity: true)
 
         loadLevel()
-
-        for btn in letterButtons {
-            btn.isHidden = false
-        }
     }
 }
 
